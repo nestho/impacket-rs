@@ -225,6 +225,21 @@ cargo build --release --target aarch64-pc-windows-msvc
 
 ---
 
+### 5. Installation for Distributions
+
+#### Nixpkgs/NixOS
+
+For Nix or NixOS users is a package available. Keep in mind that the latest releases might only
+be present in the `unstable` channel.
+
+```bash
+nix-env -iA nixos.iottack
+
+nix-shell -p iottack
+```
+
+---
+
 ## Tool Catalog (75 Subcommands)
 
 > 📖 **Complete Examples Page**: See [**`docs/COMMAND_REFERENCE.md`**](docs/COMMAND_REFERENCE.md) for detailed, copy-pastable command examples, authentication options, and flag breakdowns for all 75 tools.
