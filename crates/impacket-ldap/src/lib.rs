@@ -1,6 +1,7 @@
 //! `impacket-ldap`: Active Directory LDAP / LDAPS query engine, RFC 4511 ASN.1 BER message codec,
 //! and `[MS-DTYP]` Section 2.4.6 Security Descriptor / ACL parser.
 
+pub mod ad_infra_audit;
 pub mod addcomputer;
 pub mod asn1;
 pub mod audit;

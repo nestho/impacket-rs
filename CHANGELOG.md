@@ -21,6 +21,21 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.10.0] - 2026-12-07
+
+1. Deep Active Directory Infrastructure Audit Suite (`crates/impacket-ldap::ad_infra_audit`)
+
+    * **`tier0_shadow_audit` (`audit_tier0_shadow_principals`)**:
+        * Detects hidden Tier-0 principals including Entra Connect / `MSOL_` / `ADSync` accounts, `DS-Replication-Get-Changes-All` (DCSync) holders, `DnsAdmins`, `Exchange Windows Permissions`, and `Backup Operators`.
+    * **`gpo_audit` (`parse_gplink_guids`)**:
+        * Parses LDAP `gPLink` strings to map GPO GUIDs to Organizational Units and Tier-0 targets.
+    * **`delegation_graph` (`find_delegation_chains`)**:
+        * Multi-hop directed graph solver discovering Kerberos RBCD and S4U2Proxy impersonation chains.
+    * **`adidns_audit` (`audit_adidns_records`)**:
+        * Audits `DomainDnsZones` for missing `wpad` and `isatap` records vulnerable to ADIDNS spoofing.
+
+---
+
 ## [v0.9.0] - 2026-12-07
 
 1. Offensive R&D Engine: Automated Chaining, OPSEC & Relay Intelligence
