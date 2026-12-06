@@ -41,6 +41,7 @@ pub enum EscVulnerability {
     Esc9,
     Esc10,
     Esc13,
+    Esc16,
 }
 
 impl EscVulnerability {
@@ -57,6 +58,7 @@ impl EscVulnerability {
             Self::Esc9 => "ESC9",
             Self::Esc10 => "ESC10",
             Self::Esc13 => "ESC13",
+            Self::Esc16 => "ESC16",
         }
     }
 
@@ -73,6 +75,7 @@ impl EscVulnerability {
             Self::Esc9 => "Template contains CT_FLAG_NO_SECURITY_EXTENSION without strong certificate mapping",
             Self::Esc10 => "Weak certificate mapping enabled on domain controllers",
             Self::Esc13 => "Issuance policies with OID mapped to privileged groups",
+            Self::Esc16 => "Security extension szOID_NTDS_CA_SECURITY_EXT (1.3.6.1.4.1.311.25.2) disabled on CA",
         }
     }
 }
@@ -199,6 +202,15 @@ pub fn audit_enterprise_ca_full(
     vulns
 }
 
+/// Checks for ESC16: `szOID_NTDS_CA_SECURITY_EXT` (`1.3.6.1.4.1.311.25.2`) in CA's `DisableExtensionList`.
+pub fn audit_enterprise_ca_esc16(disabled_extensions: &[&str]) -> Option<EscVulnerability> {
+    if disabled_extensions.iter().any(|ext| ext.trim() == "1.3.6.1.4.1.311.25.2") {
+        Some(EscVulnerability::Esc16)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,5 +262,14 @@ mod tests {
         assert!(full_vulns.contains(&EscVulnerability::Esc6));
         assert!(full_vulns.contains(&EscVulnerability::Esc7));
         assert!(full_vulns.contains(&EscVulnerability::Esc8));
+    }
+
+    #[test]
+    fn test_audit_esc16_disabled_security_ext() {
+        assert_eq!(
+            audit_enterprise_ca_esc16(&["1.3.6.1.4.1.311.25.2"]),
+            Some(EscVulnerability::Esc16)
+        );
+        assert_eq!(audit_enterprise_ca_esc16(&["1.2.3.4"]), None);
     }
 }

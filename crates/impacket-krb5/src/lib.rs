@@ -1251,6 +1251,13 @@ pub fn request_tgs_live(
     parse_tgs_rep_der(&der_buf, target_spn)
 }
 
+pub fn has_non_ascii_or_confusable_spn(spn: &str) -> bool {
+    !spn.is_ascii()
+        || spn
+            .chars()
+            .any(|c| c.is_control() || c == '\u{200B}' || c == '\u{FEFF}')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
