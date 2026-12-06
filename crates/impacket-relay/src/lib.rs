@@ -4,6 +4,7 @@
 //! (HTTP, SMB, LDAP), and relay target orchestration.
 
 pub mod adcs;
+pub mod auto_target;
 pub mod http;
 pub mod ldap;
 pub mod rpc;

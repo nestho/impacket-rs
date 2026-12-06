@@ -21,6 +21,21 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.9.0] - 2026-12-07
+
+1. Offensive R&D Engine: Automated Chaining, OPSEC & Relay Intelligence
+
+    * **Automated Coercion-to-Relay Selector & Kerberos AP-REQ Extraction (`crates/impacket-relay::auto_target`)**:
+        * Added `RelayTargetCandidate`, `select_best_relay_target` (ranking `ADCS ESC8 > LDAP > SMB > MSSQL` while filtering signing/EPA-enforced targets), and `extract_ap_req_from_spnego` for Kerberos AP-REQ relay.
+    * **ADCS Takeover Chain Finder (`crates/impacket-adcs::auditor`)**:
+        * Added `find_esc_chain` mapping discovered `ESC1/ESC4/ESC6/ESC8/ESC16` findings into concrete PKINIT / DCSync takeover paths.
+    * **OPSEC Telemetry Profiler (`crates/impacket-core::opsec`)**:
+        * Added `ExecTechnique` (`Psexec`, `Smbexec`, `Atexec`, `Wmiexec`, `Dcomexec`, `Winrm`, `Regsecrets`) with `stealth_score()`, `event_ids()`, and `artifacts()`.
+    * **NTDS Password-Reuse Correlator (`crates/impacket-sam::ntds`)**:
+        * Added `find_reused_nt_hashes` to group accounts sharing identical NT hashes for instant shared-credential / local-admin detection.
+
+---
+
 ## [v0.8.0] - 2026-12-06
 
 1. 2025–2026 AD / Windows CVE Primitives & Hardening Audits

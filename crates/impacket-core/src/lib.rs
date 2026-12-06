@@ -8,6 +8,8 @@ use std::fmt;
 use std::ptr;
 use std::sync::atomic::{compiler_fence, Ordering};
 
+pub mod opsec;
+
 /// Standard Semantic Versioning & Banner module matching `impacket/version.py`.
 ///
 /// Follows Cargo / SemVer 2.0.0 (`0.MAJOR_MILESTONE.PATCH-dev` during active development,

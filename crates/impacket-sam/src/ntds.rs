@@ -268,6 +268,15 @@ impl<R: Read + Seek> NtdsParser<R> {
     }
 }
 
+/// Groups accounts sharing identical NT hashes (password reuse / shared local admin detection).
+pub fn find_reused_nt_hashes(records: &[(String, [u8; 16])]) -> Vec<([u8; 16], Vec<String>)> {
+    let mut map: std::collections::BTreeMap<[u8; 16], Vec<String>> = std::collections::BTreeMap::new();
+    for (acct, hash) in records {
+        map.entry(*hash).or_default().push(acct.clone());
+    }
+    map.into_iter().filter(|(_, accts)| accts.len() > 1).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,5 +313,17 @@ mod tests {
         let peks = NtdsParser::<std::io::Cursor<Vec<u8>>>::decrypt_pek_list(&pek_raw, &boot_key).unwrap();
         assert_eq!(peks.len(), 1);
         assert_eq!(peks[0], target_pek);
+    }
+
+    #[test]
+    fn test_find_reused_nt_hashes() {
+        let records = vec![
+            ("CORP\\admin".to_string(), [0xAA; 16]),
+            ("CORP\\svc_sql".to_string(), [0xAA; 16]),
+            ("CORP\\jdoe".to_string(), [0xBB; 16]),
+        ];
+        let reused = find_reused_nt_hashes(&records);
+        assert_eq!(reused.len(), 1);
+        assert_eq!(reused[0].1, vec!["CORP\\admin", "CORP\\svc_sql"]);
     }
 }

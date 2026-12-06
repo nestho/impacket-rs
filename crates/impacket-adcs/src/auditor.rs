@@ -211,6 +211,24 @@ pub fn audit_enterprise_ca_esc16(disabled_extensions: &[&str]) -> Option<EscVuln
     }
 }
 
+/// Suggests an automated ADCS takeover chain given discovered ESC vulnerabilities.
+pub fn find_esc_chain(vulns: &[EscVulnerability]) -> Vec<&'static str> {
+    let mut steps = Vec::new();
+    if vulns.contains(&EscVulnerability::Esc4) {
+        steps.push("ESC4: Modify template ACL -> enable ENROLLEE_SUPPLIES_SUBJECT (ESC1)");
+    }
+    if vulns.contains(&EscVulnerability::Esc1) || vulns.contains(&EscVulnerability::Esc6) {
+        steps.push("ESC1/ESC6: Request cert with Administrator SAN -> PKINIT TGT -> secretsdump");
+    }
+    if vulns.contains(&EscVulnerability::Esc8) {
+        steps.push("ESC8: Coerce DC -> NTLM relay to /certsrv -> PKINIT TGT -> DCSync");
+    }
+    if vulns.contains(&EscVulnerability::Esc16) {
+        steps.push("ESC16: CA security extension disabled -> request cert as target user -> PKINIT");
+    }
+    steps
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
