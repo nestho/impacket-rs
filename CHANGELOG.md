@@ -21,6 +21,21 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.8.0] - 2026-12-06
+
+1. 2025–2026 AD / Windows CVE Primitives & Hardening Audits
+
+    * **AD CS ESC16 CA Security Extension Audit (`crates/impacket-adcs::auditor`)**:
+        * Added `EscVulnerability::Esc16` and `audit_enterprise_ca_esc16` to detect CAs with `szOID_NTDS_CA_SECURITY_EXT` (`1.3.6.1.4.1.311.25.2`) disabled in `DisableExtensionList`.
+    * **Strong Certificate Mapping Audit (`crates/impacket-msrpc::rrp`)**:
+        * Added `query_strong_cert_binding_enforcement` to `RrpClient` reading `StrongCertificateBindingEnforcement` under `HKLM\SYSTEM\CurrentControlSet\Services\Kdc`.
+    * **SMB Client Reflection & Custom-Port Coercion (`crates/impacket-smb`, CVE-2025-33073 / CVE-2026-24294)**:
+        * Added `build_smb_reflection_unc_path` supporting custom-port UNC paths (`\\host@PORT\share`).
+    * **Kerberos SPN Unicode Collision Detector (`crates/impacket-krb5`, CVE-2026-25177)**:
+        * Added `has_non_ascii_or_confusable_spn` to flag non-ASCII, control, and zero-width Unicode characters in SPNs.
+
+---
+
 ## [v0.7.2] - 2026-12-04
 
 1. NetExec-Inspired Features & Protocol Enhancements

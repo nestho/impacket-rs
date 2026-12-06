@@ -1047,6 +1047,30 @@ impl<T: RpcTransport> RrpClient<T> {
         res
     }
 
+    /// Queries `StrongCertificateBindingEnforcement` under
+    /// `HKLM\SYSTEM\CurrentControlSet\Services\Kdc` via `[MS-RRP]`.
+    /// Returns `Ok(Some(0))` (Disabled), `Ok(Some(1))` (Compatibility),
+    /// `Ok(Some(2))` (Full Enforcement), or `Ok(None)` if unset.
+    pub fn query_strong_cert_binding_enforcement(&mut self) -> Result<Option<u32>, CoreError> {
+        let hklm = self.open_local_machine(KEY_READ)?;
+        let key = match self.open_key(&hklm, r"SYSTEM\CurrentControlSet\Services\Kdc", KEY_READ) {
+            Ok(k) => k,
+            Err(e) => {
+                let _ = self.close_key(&hklm);
+                return Err(e);
+            }
+        };
+        let res = match self.query_value(&key, "StrongCertificateBindingEnforcement") {
+            Ok((reg_type::REG_DWORD, data)) if data.len() >= 4 => {
+                Ok(Some(u32::from_le_bytes([data[0], data[1], data[2], data[3]])))
+            }
+            Ok(_) | Err(_) => Ok(None),
+        };
+        let _ = self.close_key(&key);
+        let _ = self.close_key(&hklm);
+        res
+    }
+
     /// Enables or disables RDP Restricted Admin mode on the remote host via `[MS-RRP]`.
     /// When `enable` is true, sets `DisableRestrictedAdmin = 0` (REG_DWORD) under
     /// `HKLM\SYSTEM\CurrentControlSet\Control\Lsa`.

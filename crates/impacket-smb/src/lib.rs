@@ -2043,6 +2043,15 @@ impl SmbConnection {
     }
 }
 
+/// Builds a UNC path supporting custom-port SMB client reflection
+/// (e.g. `\\localhost@PORT\share`, CVE-2025-33073 / CVE-2026-24294).
+pub fn build_smb_reflection_unc_path(host: &str, port: Option<u16>, share: &str) -> String {
+    match port {
+        Some(p) => format!(r"\\{}@{}\{}", host, p, share),
+        None => format!(r"\\{}\{}", host, share),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2280,5 +2289,17 @@ mod tests {
     #[test]
     fn test_smb2_compound_sentinel_constants() {
         assert_eq!(SMB2_COMPOUND_FILE_ID, [0xFF; 16]);
+    }
+
+    #[test]
+    fn test_build_smb_reflection_unc_path() {
+        assert_eq!(
+            build_smb_reflection_unc_path("localhost", Some(8445), "IPC$"),
+            r"\\localhost@8445\IPC$"
+        );
+        assert_eq!(
+            build_smb_reflection_unc_path("127.0.0.1", None, "share"),
+            r"\\127.0.0.1\share"
+        );
     }
 }
