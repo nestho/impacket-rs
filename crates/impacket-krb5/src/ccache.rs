@@ -651,6 +651,27 @@ pub fn kerberos_time_to_unix(s: &str) -> Option<u32> {
     Some(total_secs as u32)
 }
 
+/// Returns true if the SPN/component indicates an Azure AD / Entra Kerberos ticket (`krbtgt_AzureAD`).
+pub fn is_azure_ad_kerberos_spn(spn: &str) -> bool {
+    spn.eq_ignore_ascii_case("krbtgt_AzureAD") || spn.to_ascii_lowercase().contains("azureadkerberos")
+}
+
+/// Rewrites the service class of a cached `Principal` (e.g. `host` -> `cifs`)
+/// to satisfy `SmbServerNameHardeningLevel` without re-requesting a TGS.
+pub fn rewrite_principal_service_class(
+    principal: &mut Principal,
+    from_class: &str,
+    to_class: &str,
+) -> bool {
+    if let Some(first) = principal.components.first_mut() {
+        if first.eq_ignore_ascii_case(from_class) {
+            *first = to_class.to_string();
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -741,5 +762,15 @@ mod tests {
         let parsed = CCache::parse(&serialized).expect("should parse ccache with non-ascii principal");
         assert_eq!(parsed.primary_principal.realm, realm);
         assert_eq!(parsed.primary_principal.components, vec![non_ascii_user]);
+    }
+
+    #[test]
+    fn test_azure_ad_kerberos_and_spn_rewrite() {
+        assert!(is_azure_ad_kerberos_spn("krbtgt_AzureAD"));
+        assert!(!is_azure_ad_kerberos_spn("cifs/dc01.corp.local"));
+
+        let mut p = Principal::new("CORP.LOCAL", &["host", "fs01.corp.local"]);
+        assert!(rewrite_principal_service_class(&mut p, "host", "cifs"));
+        assert_eq!(p.components, vec!["cifs", "fs01.corp.local"]);
     }
 }

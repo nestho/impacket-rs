@@ -1071,6 +1071,68 @@ impl<T: RpcTransport> RrpClient<T> {
         res
     }
 
+    /// Queries `SmbServerNameHardeningLevel` under
+    /// `HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters` via `[MS-RRP]`.
+    /// Returns `Ok(Some(0))` (Off), `Ok(Some(1))` (Accept if provided),
+    /// `Ok(Some(2))` (Required), or `Ok(None)` if unset.
+    pub fn query_smb_spn_hardening(&mut self) -> Result<Option<u32>, CoreError> {
+        let hklm = self.open_local_machine(KEY_READ)?;
+        let key = match self.open_key(
+            &hklm,
+            r"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters",
+            KEY_READ,
+        ) {
+            Ok(k) => k,
+            Err(e) => {
+                let _ = self.close_key(&hklm);
+                return Err(e);
+            }
+        };
+        let res = match self.query_value(&key, "SmbServerNameHardeningLevel") {
+            Ok((reg_type::REG_DWORD, data)) if data.len() >= 4 => {
+                Ok(Some(u32::from_le_bytes([data[0], data[1], data[2], data[3]])))
+            }
+            Ok(_) | Err(_) => Ok(None),
+        };
+        let _ = self.close_key(&key);
+        let _ = self.close_key(&hklm);
+        res
+    }
+
+    /// Queries `WUServer` under `HKLM\Software\Policies\Microsoft\Windows\WindowsUpdate`
+    /// via `[MS-RRP]` and returns `Ok(Some(url))` if configured (e.g., `http://...` vulnerable to WSUS relay).
+    pub fn query_wsus_http_url(&mut self) -> Result<Option<String>, CoreError> {
+        let hklm = self.open_local_machine(KEY_READ)?;
+        let key = match self.open_key(
+            &hklm,
+            r"Software\Policies\Microsoft\Windows\WindowsUpdate",
+            KEY_READ,
+        ) {
+            Ok(k) => k,
+            Err(e) => {
+                let _ = self.close_key(&hklm);
+                return Err(e);
+            }
+        };
+        let res = match self.query_value(&key, "WUServer") {
+            Ok((reg_type::REG_SZ | reg_type::REG_EXPAND_SZ, data)) => {
+                let u16s: Vec<u16> = data
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                    .take_while(|&w| w != 0)
+                    .collect();
+                let s = String::from_utf16_lossy(&u16s);
+                if s.is_empty() { Ok(None) } else { Ok(Some(s)) }
+            }
+            Ok(_) | Err(_) => Ok(None),
+        };
+        let _ = self.close_key(&key);
+        let _ = self.close_key(&hklm);
+        res
+    }
+
     /// Enables or disables RDP Restricted Admin mode on the remote host via `[MS-RRP]`.
     /// When `enable` is true, sets `DisableRestrictedAdmin = 0` (REG_DWORD) under
     /// `HKLM\SYSTEM\CurrentControlSet\Control\Lsa`.

@@ -21,6 +21,23 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.11.0] - 2026-12-07
+
+1. TrustedSec-Inspired SPN Validation, WSUS Relay & Cloud Kerberos
+
+    * **SMB SPN Validation Audit (`crates/impacket-msrpc::rrp::query_smb_spn_hardening`)**:
+        * Queries `SmbServerNameHardeningLevel` under `HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters` (`0` = Off, `1` = Accept if provided, `2` = Required).
+        * *Operational Impact*: Identifies hosts that will reject `host/<target>` tickets or NTLM logins lacking `MsvAvTargetName = cifs/<target>` with `STATUS_ACCESS_DENIED` (Event ID 551).
+    * **Kerberos Ticket SPN Rewriting & Azure AD Detection (`crates/impacket-krb5::ccache`)**:
+        * Added `rewrite_principal_service_class` to swap cached `host/` SPNs to `cifs/` without re-requesting a TGS from the KDC, satisfying `SmbServerNameHardeningLevel` enforcement.
+        * Added `is_azure_ad_kerberos_spn` to flag `krbtgt_AzureAD` / `AzureADKerberos` cloud-pivot tickets in `ccache` files.
+    * **NTLMv2 `MsvAvTargetName` (`AvId = 9`) Builder (`crates/impacket-auth::build_av_pair_target_name`)**:
+        * Encodes UTF-16LE `MsvAvTargetName` `AV_PAIR` structures for NTLMv2 `AUTHENTICATE_MESSAGE` packets targeting SPN-hardened SMB servers and EPA endpoints.
+    * **WSUS HTTP Relay Posture Audit (`crates/impacket-msrpc::rrp::query_wsus_http_url`)**:
+        * Queries `HKLM\Software\Policies\Microsoft\Windows\WindowsUpdate\WUServer` via `[MS-RRP]` to detect plaintext `http://` WSUS servers vulnerable to NTLM relay and malicious update injection.
+
+---
+
 ## [v0.10.0] - 2026-12-07
 
 1. Deep Active Directory Infrastructure Audit Suite (`crates/impacket-ldap::ad_infra_audit`)
