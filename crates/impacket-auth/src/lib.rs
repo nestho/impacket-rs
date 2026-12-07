@@ -817,6 +817,16 @@ impl CcacheHeader {
     }
 }
 
+/// Builds an NTLMv2 `MsvAvTargetName` (`AvId = 9`) `AV_PAIR` for `SmbServerNameHardeningLevel` / EPA.
+pub fn build_av_pair_target_name(spn: &str) -> Vec<u8> {
+    let utf16: Vec<u8> = spn.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+    let mut out = Vec::with_capacity(4 + utf16.len());
+    out.extend_from_slice(&9u16.to_le_bytes());
+    out.extend_from_slice(&(utf16.len() as u16).to_le_bytes());
+    out.extend_from_slice(&utf16);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -930,5 +940,12 @@ mod tests {
         let stripped = strip_mic_from_type3(&msg).expect("should strip MIC");
         assert_eq!(&stripped[72..88], &[0u8; 16]);
         assert_eq!(u32::from_le_bytes(stripped[136..140].try_into().unwrap()), 0);
+    }
+
+    #[test]
+    fn test_build_av_pair_target_name() {
+        let av = build_av_pair_target_name("cifs/fs01.corp.local");
+        assert_eq!(u16::from_le_bytes([av[0], av[1]]), 9);
+        assert_eq!(u16::from_le_bytes([av[2], av[3]]) as usize, "cifs/fs01.corp.local".len() * 2);
     }
 }
