@@ -192,16 +192,16 @@ jobs:
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME}"
+          REPO="${GITHUB_REPOSITORY}"
           mkdir -p /tmp/all_release_assets
-          gh release download "${TAG}" -D /tmp/all_release_assets --pattern "impacket-rs-*" --clobber
-          cd /tmp/all_release_assets
-          sha256sum impacket-rs-* > SHA256SUMS.txt
-          gh release upload "${TAG}" SHA256SUMS.txt --clobber
+          gh release download "${TAG}" -R "${REPO}" -D /tmp/all_release_assets --pattern "impacket-rs-*" --clobber
+          (cd /tmp/all_release_assets && sha256sum impacket-rs-* > SHA256SUMS.txt)
+          gh release upload "${TAG}" -R "${REPO}" /tmp/all_release_assets/SHA256SUMS.txt --clobber
 
           # Append checksums manifest into release notes
-          CHECKSUMS=$(cat SHA256SUMS.txt)
-          gh release view "${TAG}" --json body --jq .body > /tmp/body.md
+          CHECKSUMS=$(cat /tmp/all_release_assets/SHA256SUMS.txt)
+          gh release view "${TAG}" -R "${REPO}" --json body --jq .body > /tmp/body.md
           if ! grep -q "### SHA-256 Checksums" /tmp/body.md; then
             printf "\n\n### SHA-256 Checksums\n\n\`\`\`\n%s\n\`\`\`\n" "${CHECKSUMS}" >> /tmp/body.md
-            gh release edit "${TAG}" --notes-file /tmp/body.md
+            gh release edit "${TAG}" -R "${REPO}" --notes-file /tmp/body.md
           fi
