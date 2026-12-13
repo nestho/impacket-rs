@@ -1,0 +1,25 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "impacket-rs"
+version = "0.11.1"
+description = "High-performance, memory-safe pure-Rust redesign of Impacket protocols and Active Directory tools"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.8"
+classifiers = [
+    "Programming Language :: Rust",
+    "Environment :: Console",
+    "License :: OSI Approved :: Apache Software License",
+]
+
+[project.urls]
+Homepage = "https://github.com/nestho/impacket-rs"
+Repository = "https://github.com/nestho/impacket-rs"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "bins/impacket-rs/Cargo.toml"
+strip = true
