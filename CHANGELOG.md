@@ -21,6 +21,15 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.11.1] - 2026-12-13
+
+1. Documentation & Packaging
+
+    * **Nixpkgs / NixOS Installation Guide (`README.md`)**:
+        * Added distribution installation instructions for Nix and NixOS (`nix-env -iA nixos.impacket-rs`, `nix-shell -p impacket-rs`), inspired by community contribution PR #10 (`@fabaff`).
+
+---
+
 ## [v0.11.0] - 2026-12-07
 
 1. TrustedSec-Inspired SPN Validation, WSUS Relay & Cloud Kerberos

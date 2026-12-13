@@ -223,6 +223,18 @@ rustup target add aarch64-pc-windows-msvc
 cargo build --release --target aarch64-pc-windows-msvc
 ```
 
+### 5. Installation for Distributions
+
+#### Nixpkgs / NixOS
+
+For Nix or NixOS users, a package is available in `nixpkgs` (latest releases may only be present in the `unstable` channel):
+
+```bash
+nix-env -iA nixos.impacket-rs
+
+nix-shell -p impacket-rs
+```
+
 ---
 
 ## Tool Catalog (75 Subcommands)
