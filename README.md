@@ -223,7 +223,29 @@ rustup target add aarch64-pc-windows-msvc
 cargo build --release --target aarch64-pc-windows-msvc
 ```
 
-### 5. Installation for Distributions
+### 5. Installation for Distributions & Package Managers
+
+#### PyPI (`pipx` / `uvx`)
+```bash
+pipx install impacket-rs
+# or run directly with uvx:
+uvx impacket-rs --help
+```
+
+#### Cargo (`crates.io`)
+```bash
+cargo install impacket-rs
+```
+
+#### Homebrew (macOS)
+```bash
+brew install nestho/tap/impacket-rs
+```
+
+#### Arch Linux / BlackArch (AUR)
+```bash
+yay -S impacket-rs-bin
+```
 
 #### Nixpkgs / NixOS
 

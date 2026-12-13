@@ -1,0 +1,18 @@
+# Maintainer: Nestho <nestho@icloud.com>
+pkgname=impacket-rs-bin
+pkgver=0.11.1
+pkgrel=1
+pkgdesc="High-performance, memory-safe pure-Rust redesign of Impacket protocols and Active Directory tools"
+arch=('x86_64' 'aarch64')
+url="https://github.com/nestho/impacket-rs"
+license=('Apache-2.0')
+provides=('impacket-rs')
+conflicts=('impacket-rs')
+source_x86_64=("https://github.com/nestho/impacket-rs/releases/download/v${pkgver}/impacket-rs-v${pkgver}-linux-amd64.deb")
+source_aarch64=("https://github.com/nestho/impacket-rs/releases/download/v${pkgver}/impacket-rs-v${pkgver}-linux-arm64.deb")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  bsdtar -xf "${srcdir}"/data.tar.* -C "${pkgdir}/"
+}
