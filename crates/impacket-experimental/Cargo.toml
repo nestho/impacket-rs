@@ -11,5 +11,6 @@ fast = []
 adws = []
 sapphire = []
 coercion = []
+http-audit = []
 
 [dependencies]

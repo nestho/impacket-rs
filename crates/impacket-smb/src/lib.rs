@@ -2052,6 +2052,36 @@ pub fn build_smb_reflection_unc_path(host: &str, port: Option<u16>, share: &str)
     }
 }
 
+/// Posture finding for SMB NTLM reflection (`CVE-2025-33073`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SmbPostureFinding {
+    pub cve: &'static str,
+    pub host: String,
+    pub issue: String,
+    pub remediation: &'static str,
+}
+
+/// Evaluates whether a target SMB host is exposed to `CVE-2025-33073` NTLM reflection
+/// when SMB signing is not required (`!signing_required`).
+pub fn audit_ntlm_reflection_posture(
+    host: &str,
+    signing_required: bool,
+    dialect: &str,
+) -> Option<SmbPostureFinding> {
+    if signing_required {
+        return None;
+    }
+    Some(SmbPostureFinding {
+        cve: "CVE-2025-33073",
+        host: host.to_string(),
+        issue: format!(
+            "SMB signing not required on {} (dialect {}): exposed to NTLM reflection / marshaled target info abuse (CVE-2025-33073)",
+            host, dialect
+        ),
+        remediation: "Enforce SMB signing (RequireSecuritySignature=1) and apply June 2025+ Windows cumulative updates.",
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2301,5 +2331,13 @@ mod tests {
             build_smb_reflection_unc_path("127.0.0.1", None, "share"),
             r"\\127.0.0.1\share"
         );
+    }
+
+    #[test]
+    fn test_audit_ntlm_reflection_posture() {
+        assert!(audit_ntlm_reflection_posture("10.0.0.10", true, "3.1.1").is_none());
+        let finding = audit_ntlm_reflection_posture("10.0.0.10", false, "3.1.1").unwrap();
+        assert_eq!(finding.cve, "CVE-2025-33073");
+        assert!(finding.issue.contains("10.0.0.10"));
     }
 }
