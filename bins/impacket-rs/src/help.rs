@@ -87,12 +87,12 @@ examples:
   impacket-rs kerbrute -d corp.local --dc 192.168.1.10 -U users.txt
   impacket-rs kerbrute -d corp.local --dc 192.168.1.10 -p Spring2026! -U users.txt -t 100
 "#),
-        "audit" => Some(r#"Description: Agentless Windows host and Active Directory domain security configuration auditor.
+        "audit" => Some(r#"Description: Agentless Windows host, Active Directory domain, and IIS/Exchange web posture auditor.
 
 usage: impacket-rs audit [options] <scope> <target>
 
 positional arguments:
-  scope: host | domain
+  scope: host | domain | web
   target: [host] or [[domain/]username[:password]@]<host>
 
 options:
@@ -101,11 +101,16 @@ options:
   -base-dn <DN>         Active Directory search base DN (domain audit)
   -dc-ip <IP>           Override Domain Controller IP address
   -port <PORT>          Target connection port (445 for host, 389/636 for domain)
+  -p <PORTS>            Comma-separated ports for web audit (default: 80,443)
+  --format <FMT>        Output format: text | json | yaml (web & AD posture findings)
 
 examples:
   impacket-rs audit host corp.local/admin:Password123!@192.168.1.50
   impacket-rs audit host 192.168.1.50 -hashes :e52cac67419a9a224a3b108f3fa6cb6d
   impacket-rs audit domain corp.local/jdoe:Pass!@192.168.1.10 -base-dn "DC=corp,DC=local"
+  impacket-rs audit domain corp.local/jdoe:Pass!@192.168.1.10 --format json
+  impacket-rs audit web web01.corp.local -p 80,443 --format json
+  impacket-rs audit web mail.corp.local -p 443 --tls --timeout 5000 --format yaml
 "#),
         "hosts" => Some(r#"Description: Operator State Vault host manager. Lists discovered network hosts, services, and pwned status.
 

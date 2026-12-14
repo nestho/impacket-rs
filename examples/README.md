@@ -11,6 +11,7 @@ Standalone examples showing how to use `impacket-rs` modular crates as native Ru
 | [`krb5_ccache.rs`](file:///Users/nestho/impacket-rs/bins/impacket-rs/examples/krb5_ccache.rs) | Kerberos CCache / Kirbi ticket inspector, converter & parser | `cargo run -p impacket-rs --example krb5_ccache -- ticket.ccache` |
 | [`ntlm_auth_handshake.rs`](file:///Users/nestho/impacket-rs/bins/impacket-rs/examples/ntlm_auth_handshake.rs) | Complete in-memory NTLMv2 3-way handshake & NetNTLMv2 hash generation | `cargo run -p impacket-rs --example ntlm_auth_handshake` |
 | [`transport_proxy.rs`](file:///Users/nestho/impacket-rs/bins/impacket-rs/examples/transport_proxy.rs) | SOCKS5 & HTTP CONNECT proxy tunneling and IPv6 dual-stack sockets | `cargo run -p impacket-rs --example transport_proxy` |
+| [`ad_posture_audit.rs`](file:///Users/nestho/impacket-rs/bins/impacket-rs/examples/ad_posture_audit.rs) | Offline ADSecurity.org, SMB/Kerberos & IIS/Exchange CVE posture evaluators | `cargo run -p impacket-rs --example ad_posture_audit` |
 
 ---
 

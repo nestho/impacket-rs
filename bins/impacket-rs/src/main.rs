@@ -6572,14 +6572,19 @@ fn cmd_audit(args: &[String]) {
         println!("          AlwaysInstallElevated, SMB Signing requirement, and unquoted service paths.");
         println!("  domain  Agentless Active Directory domain security audit via LDAP.");
         println!("          Checks Kerberoastable accounts, AS-REP Roastable accounts (no preauth),");
-        println!("          privileged accounts (adminCount=1), weak account flags, and delegations");
-        println!("          (Unconstrained, Constrained, RBCD).");
+        println!("          privileged accounts (adminCount=1), weak account flags, delegations,");
+        println!("          and ADSecurity.org posture (dsHeuristics, Pre-Win2K, pwdLastSet, Kerberos).");
+        println!("  web     Non-destructive IIS / ASP.NET / Exchange HTTP & TLS ALPN posture audit.");
+        println!("          Checks CVE-2026-105519, CVE-2026-142748 (NemesIIS), CVE-2026-145705 (IIS2Bleed),");
+        println!("          and CVE-2026-145693 (Exchange OWA).");
         println!();
         println!("Options:");
         println!("  -hashes LM:NT      NTLM pass-the-hash authentication");
         println!("  -base-dn <DN>      Custom LDAP search base DN (defaults to RootDSE defaultNamingContext)");
         println!("  -dc-ip <IP>        Domain controller IP address");
         println!("  -port <PORT>       Target port (445 for host, 389/636 for domain)");
+        println!("  -p <PORTS>         Comma-separated web ports (default: 80,443)");
+        println!("  --format <FMT>     Output format: text | json | yaml");
         if args.iter().any(|a| a == "-h" || a == "--help") {
             return;
         }
@@ -6590,11 +6595,12 @@ fn cmd_audit(args: &[String]) {
     match scope.as_str() {
         "host" => cmd_audit_host(&args[1..]),
         "domain" => cmd_audit_domain(&args[1..]),
+        "web" => cmd_audit_web(&args[1..]),
         _ => {
             if args[0].contains('@') || args[0].contains('/') || args[0].contains('\\') || args[0].contains('.') {
                 cmd_audit_host(args);
             } else {
-                eprintln!("[-] Unknown audit scope '{}'. Use 'host' or 'domain'.", args[0]);
+                eprintln!("[-] Unknown audit scope '{}'. Use 'host', 'domain', or 'web'.", args[0]);
                 std::process::exit(1);
             }
         }
@@ -6633,6 +6639,15 @@ fn cmd_audit_host(args: &[String]) {
                         if check.vulnerable {
                             println!("       -> Remediation: {}", check.remediation);
                         }
+                    }
+                    if let Some(refl) = impacket_smb::audit_ntlm_reflection_posture(
+                        spec.effective_target_ip(),
+                        !report.smb_signing_required.vulnerable,
+                        "SMB2/3",
+                    ) {
+                        total_vulns += 1;
+                        println!("    [!] {:<32} : {}", refl.cve, refl.issue);
+                        println!("       -> Remediation: {}", refl.remediation);
                     }
                 }
                 Err(e) => {
@@ -6874,6 +6889,288 @@ fn cmd_audit_domain(args: &[String]) {
     println!("\n========================================================================");
     println!("[*] Domain Audit Summary: {} total high-risk misconfiguration(s) discovered.", report.high_risk_finding_count());
     println!("========================================================================");
+
+    // 6. ADSecurity.org & 2025-2026 AD/Kerberos Posture Checks
+    let format = parse_audit_format(args);
+    let ad_sec_findings = collect_ad_sec_findings(&mut client, &base_dn, &report);
+    let krb_findings = impacket_krb5::audit_kdc_relay_posture(false, false);
+    print_ad_sec_and_krb_findings(&ad_sec_findings, &krb_findings, format);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AuditOutputFormat {
+    Text,
+    Json,
+    Yaml,
+}
+
+fn parse_audit_format(args: &[String]) -> AuditOutputFormat {
+    let mut i = 0;
+    while i < args.len() {
+        if (args[i] == "--format" || args[i] == "-format") && i + 1 < args.len() {
+            return match args[i + 1].to_ascii_lowercase().as_str() {
+                "json" => AuditOutputFormat::Json,
+                "yaml" | "yml" => AuditOutputFormat::Yaml,
+                _ => AuditOutputFormat::Text,
+            };
+        }
+        i += 1;
+    }
+    AuditOutputFormat::Text
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn collect_ad_sec_findings<S: std::io::Read + std::io::Write>(
+    client: &mut impacket_ldap::LdapClient<S>,
+    base_dn: &str,
+    report: &impacket_ldap::DomainSecurityReport,
+) -> Vec<impacket_ldap::AdSecFinding> {
+    use impacket_ldap::{
+        audit_ds_heuristics, audit_fake_password_change, audit_pre_win2k_group,
+        filter_equality, filter_present, parse_repl_metadata_unix_time, SearchScope,
+    };
+
+    let mut findings = Vec::new();
+
+    // 1. dsHeuristics in configurationNamingContext
+    if let Ok(root) = client.search("", SearchScope::BaseObject, &filter_present("objectClass"), &["configurationNamingContext"]) {
+        if let Some(cfg_nc) = root.first().and_then(|e| e.get_string("configurationNamingContext")) {
+            let ds_dn = format!("CN=Directory Service,CN=Windows NT,CN=Services,{}", cfg_nc);
+            if let Ok(entries) = client.search(&ds_dn, SearchScope::BaseObject, &filter_present("objectClass"), &["dsHeuristics"]) {
+                if let Some(val) = entries.first().and_then(|e| e.get_string("dsHeuristics")) {
+                    findings.extend(audit_ds_heuristics(&val));
+                }
+            }
+        }
+    }
+
+    // 2. Pre-Windows 2000 Compatible Access
+    let pre_win2k_dn = format!("CN=Pre-Windows 2000 Compatible Access,CN=Builtin,{}", base_dn);
+    if let Ok(entries) = client.search(&pre_win2k_dn, SearchScope::BaseObject, &filter_present("objectClass"), &["member"]) {
+        if let Some(entry) = entries.first() {
+            let members: Vec<String> = entry.get_all_strings("member");
+            let member_refs: Vec<&str> = members.iter().map(String::as_str).collect();
+            findings.extend(audit_pre_win2k_group(&member_refs));
+        }
+    }
+
+    // 3. Fake password change detection scoped to adminCount=1 accounts
+    for admin in &report.admin_count_accounts {
+        let filter = filter_equality("sAMAccountName", &admin.sam_account_name);
+        if let Ok(entries) = client.search(base_dn, SearchScope::WholeSubtree, &filter, &["pwdLastSet", "msDS-ReplAttributeMetaData"]) {
+            if let Some(entry) = entries.first() {
+                if let (Some(pls_str), Some(meta_xml)) = (
+                    entry.get_string("pwdLastSet"),
+                    entry.get_string("msDS-ReplAttributeMetaData"),
+                ) {
+                    if let (Ok(pls_filetime), Some(repl_unix)) = (
+                        pls_str.parse::<u64>(),
+                        parse_repl_metadata_unix_time(&meta_xml, "unicodePwd"),
+                    ) {
+                        if pls_filetime > 116_444_736_000_000_000 {
+                            let pls_unix = ((pls_filetime - 116_444_736_000_000_000) / 10_000_000) as i64;
+                            if let Some(f) = audit_fake_password_change(&admin.sam_account_name, pls_unix, repl_unix) {
+                                findings.push(f);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    findings
+}
+
+fn print_ad_sec_and_krb_findings(
+    ad_sec: &[impacket_ldap::AdSecFinding],
+    krb: &[impacket_krb5::KrbPostureFinding],
+    format: AuditOutputFormat,
+) {
+    match format {
+        AuditOutputFormat::Json => {
+            println!("{{");
+            println!("  \"ad_sec_findings\": [");
+            for (idx, f) in ad_sec.iter().enumerate() {
+                let comma = if idx + 1 < ad_sec.len() { "," } else { "" };
+                println!(
+                    "    {{\"category\":\"{}\",\"severity\":\"{}\",\"target\":\"{}\",\"issue\":\"{}\"}}{}",
+                    json_escape(f.category),
+                    f.severity.as_str(),
+                    json_escape(&f.target),
+                    json_escape(&f.issue),
+                    comma
+                );
+            }
+            println!("  ],");
+            println!("  \"kerberos_posture\": [");
+            for (idx, k) in krb.iter().enumerate() {
+                let comma = if idx + 1 < krb.len() { "," } else { "" };
+                println!(
+                    "    {{\"cve\":\"{}\",\"issue\":\"{}\"}}{}",
+                    json_escape(k.cve),
+                    json_escape(&k.issue),
+                    comma
+                );
+            }
+            println!("  ]");
+            println!("}}");
+        }
+        AuditOutputFormat::Yaml => {
+            println!("ad_sec_findings:");
+            for f in ad_sec {
+                println!("  - category: \"{}\"", json_escape(f.category));
+                println!("    severity: \"{}\"", f.severity.as_str());
+                println!("    target: \"{}\"", json_escape(&f.target));
+                println!("    issue: \"{}\"", json_escape(&f.issue));
+            }
+            println!("kerberos_posture:");
+            for k in krb {
+                println!("  - cve: \"{}\"", json_escape(k.cve));
+                println!("    issue: \"{}\"", json_escape(&k.issue));
+            }
+        }
+        AuditOutputFormat::Text => {
+            println!("\n[*] 6. ADSecurity.org & 2025-2026 Posture Checks:");
+            println!("------------------------------------------------------------------------");
+            if ad_sec.is_empty() {
+                println!("    [+] No dsHeuristics, Pre-Win2K, or pwdLastSet metadata anomalies found.");
+            } else {
+                for f in ad_sec {
+                    println!("    [!] [{}] {} ({}): {}", f.severity.as_str(), f.category, f.target, f.issue);
+                }
+            }
+            for k in krb {
+                println!("    [*] [{}] {}", k.cve, k.issue);
+            }
+        }
+    }
+}
+
+fn cmd_audit_web(args: &[String]) {
+    if args.is_empty() || args.iter().any(|a| a == "-h" || a == "--help") {
+        println!("Usage: impacket-rs audit web <host> [-p 80,443] [--tls] [--timeout <ms>] [--format text|json|yaml]");
+        if args.iter().any(|a| a == "-h" || a == "--help") {
+            return;
+        }
+        std::process::exit(1);
+    }
+
+    let host = args[0].trim();
+    let format = parse_audit_format(args);
+    let mut ports: Vec<u16> = vec![80, 443];
+    let mut force_tls = false;
+    let mut timeout_ms = 3000u64;
+
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-p" | "--ports" if i + 1 < args.len() => {
+                ports = args[i + 1]
+                    .split(',')
+                    .filter_map(|p| p.trim().parse::<u16>().ok())
+                    .collect();
+                i += 2;
+            }
+            "--tls" => {
+                force_tls = true;
+                i += 1;
+            }
+            "--timeout" if i + 1 < args.len() => {
+                timeout_ms = args[i + 1].parse().unwrap_or(3000);
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+
+    let mut results = Vec::new();
+    for port in ports {
+        let use_tls = force_tls || port == 443 || port == 8443;
+        match impacket_experimental::http_audit::probe_web_target(host, port, use_tls, timeout_ms) {
+            Ok(res) => results.push(res),
+            Err(e) => {
+                if format == AuditOutputFormat::Text {
+                    eprintln!("    [-] {}:{} -> {}", host, port, e);
+                }
+            }
+        }
+    }
+
+    match format {
+        AuditOutputFormat::Json => {
+            println!("[");
+            for (r_idx, r) in results.iter().enumerate() {
+                let r_comma = if r_idx + 1 < results.len() { "," } else { "" };
+                println!("  {{");
+                println!("    \"target\": \"{}\",", json_escape(&r.target));
+                println!("    \"port\": {},", r.port);
+                println!("    \"tls\": {},", r.tls);
+                println!("    \"alpn\": {},", r.alpn.as_ref().map(|a| format!("\"{}\"", json_escape(a))).unwrap_or_else(|| "null".into()));
+                println!("    \"findings\": [");
+                for (f_idx, f) in r.findings.iter().enumerate() {
+                    let f_comma = if f_idx + 1 < r.findings.len() { "," } else { "" };
+                    println!(
+                        "      {{\"cve\":\"{}\",\"component\":\"{}\",\"severity\":\"{}\",\"evidence\":\"{}\"}}{}",
+                        json_escape(f.cve),
+                        json_escape(f.component),
+                        json_escape(f.severity),
+                        json_escape(&f.evidence),
+                        f_comma
+                    );
+                }
+                println!("    ]");
+                println!("  }}{}", r_comma);
+            }
+            println!("]");
+        }
+        AuditOutputFormat::Yaml => {
+            println!("results:");
+            for r in &results {
+                println!("  - target: \"{}\"", json_escape(&r.target));
+                println!("    port: {}", r.port);
+                println!("    tls: {}", r.tls);
+                if let Some(ref alpn) = r.alpn {
+                    println!("    alpn: \"{}\"", json_escape(alpn));
+                }
+                println!("    findings:");
+                for f in &r.findings {
+                    println!("      - cve: \"{}\"", json_escape(f.cve));
+                    println!("        component: \"{}\"", json_escape(f.component));
+                    println!("        severity: \"{}\"", json_escape(f.severity));
+                    println!("        evidence: \"{}\"", json_escape(&f.evidence));
+                }
+            }
+        }
+        AuditOutputFormat::Text => {
+            println!("[*] Auditing IIS / ASP.NET / Exchange web posture on {}...", host);
+            for r in &results {
+                println!("    [*] {}:{} (tls={}, alpn={:?}, status={:?})", r.target, r.port, r.tls, r.alpn, r.status_line);
+                if r.findings.is_empty() {
+                    println!("        [+] No IIS/Exchange 2026 CVE indicators observed.");
+                } else {
+                    for f in &r.findings {
+                        println!("        [!] [{}] {} ({}) - {}", f.severity, f.cve, f.component, f.evidence);
+                        println!("            -> Remediation: {}", f.remediation);
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn cmd_dump_ntlm_info(args: &[String]) {

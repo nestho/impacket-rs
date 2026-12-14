@@ -16,6 +16,9 @@ pub mod sapphire;
 #[cfg(feature = "coercion")]
 pub mod coercion;
 
+#[cfg(feature = "http-audit")]
+pub mod http_audit;
+
 /// Returns the status of active experimental feature modules.
 pub fn active_experimental_features() -> Vec<&'static str> {
     #[allow(unused_mut)]

@@ -21,6 +21,29 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.12.0] - 2026-12-14
+
+1. ADSecurity.org & 2025–2026 CVE Posture Suite (`Phase 11`)
+
+    * **ADSecurity.org LDAP Posture Engine (`crates/impacket-ldap::ad_sec_audit`)**:
+        * Added `audit_ds_heuristics` to inspect forest `dsHeuristics` positions 7 (anonymous LDAP), 8 (anonymous NSPI), and 16 (`dwAdminSDExMask` AdminSDHolder exclusion).
+        * Added `audit_privileged_acl` covering Domain Root, `AdminSDHolder`, and GPO ACLs (including `Owner Rights` `S-1-3-4` abuse).
+        * Added `audit_pre_win2k_group` flagging overly broad principals (`Authenticated Users`, `Everyone`, `Anonymous Logon`) in `Pre-Windows 2000 Compatible Access`.
+        * Added `audit_fake_password_change` and `parse_repl_metadata_unix_time` comparing `pwdLastSet` against `msDS-ReplAttributeMetaData` (`unicodePwd`) to detect timestamp manipulation.
+        * Added `audit_msa_spn_hijack` auditing delegated MSA / `msDS-HostServiceAccount` SPN links for `CVE-2026-118148`.
+    * **SMB & Kerberos CVE Posture Evaluators (`impacket-smb`, `impacket-krb5`)**:
+        * Added `audit_ntlm_reflection_posture` (`CVE-2025-33073`) flagging SMB hosts without required signing.
+        * Added `audit_kdc_relay_posture` (`CVE-2026-85844`) evaluating KDC FAST armoring and channel binding posture.
+    * **Zero-Dependency IIS & Exchange HTTP Auditor (`crates/impacket-experimental::http_audit`)**:
+        * Added feature-gated (`http-audit`) `std`-only HTTP/1.1 `HEAD /` + raw TLS `ClientHello` ALPN (`h2`) probe for `CVE-2026-105519` (IIS), `CVE-2026-142748` (*NemesIIS* ASP.NET), `CVE-2026-145705` (*IIS2Bleed* `http.sys`), and `CVE-2026-145693` (Exchange OWA).
+
+2. Examples, Documentation & CLI (`bins/impacket-rs`)
+
+    * Wired `audit host` (`CVE-2025-33073`), `audit domain` (`ad_sec_audit` + `CVE-2026-85844`), and `audit web <host> [-p 80,443] [--format text|json|yaml]`.
+    * Added `bins/impacket-rs/examples/ad_posture_audit.rs` and updated `docs/ARCHITECTURE.md`, `docs/VISION_AND_ROADMAP.md`, and `docs/COMMAND_REFERENCE.md`.
+
+---
+
 ## [v0.11.1] - 2026-12-13
 
 1. Documentation & Packaging

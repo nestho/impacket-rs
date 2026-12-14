@@ -188,11 +188,9 @@ TIER 1: CORE FOUNDATION & NETWORK TRANSPORT LAYER (Zero Dynamic Dependencies)
 
 | Milestone | Target | Focus | Primary Deliverables |
 | :--- | :--- | :--- | :--- |
-| **v0.1.1** | *Nov 2026* *(Done)* | Parity & Help Engine | 74 subcommands, Python-Impacket-style help engine, static binary CI releases. |
-| **v0.2.0** | *Q1 2027* | Transport Hardening & Stealth | `TransportStream` SOCKS5/HTTP proxying, IPv6 dual-stack, LDAP CBT/Signing, `regsecrets`, WMI ShadowCopy. |
-| **v0.3.0** | *Q2 2027* | Coercion & Relay Multiplexer | `coerce` subcommand (EFSR/RPRN/FSRVP/DFSNM), RPC/WinRMS/SCCM/ADCS relay targets, SOCKS multiplexer. |
-| **v0.4.0** | *Q3 2027* | ADCS, Shadow Credentials & LAPS v2 | `impacket-adcs` (ESC1-ESC15), PKINIT auth, `whisker` (msDS-KeyCredentialLink), `[MS-GKDI]` LAPS v2. |
-| **v1.0.0** | *Q4 2027* | Ecosystem, C2 Bindings & Packaging | BloodHound CE JSON export, C ABI / PyO3 bindings, official Kali/Debian package, API stability lock. |
+| **v0.1.1 – v0.11.1** | *Nov–Dec 2026* *(Shipped)* | Core Parity through Deep AD Audit | 95+ subcommands, `TransportStream`, IPv6, CBT, `coerce`, `impacket-adcs` (ESC1–ESC15), `whisker`, `[MS-GKDI]`, `dmsa` (BadSuccessor), `ad_infra_audit`, SPN/WSUS hardening, C-ABI, `impacket-experimental` (all `std`-only, zero external deps). |
+| **v0.12.0** | *Phase 11* *(In Progress)* | ADSecurity.org & 2025–2026 CVE Posture | `ad_sec_audit` (`dsHeuristics`, Domain Root/AdminSDHolder/GPO Owner ACLs, Pre-Win2K, `pwdLastSet` metadata, `CVE-2026-118148`), SMB `CVE-2025-33073` & Krb5 `CVE-2026-85844` posture, `http_audit` (IIS/Exchange CVEs). |
+| **v1.0.0** | *Next Major* | Ecosystem & API Stability Lock | Official Debian/Kali/Nix packaging, BloodHound CE full schema lock, SemVer 1.0 API stability. |
 
 ---
 

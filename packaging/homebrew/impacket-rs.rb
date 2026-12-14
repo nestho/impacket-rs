@@ -1,7 +1,7 @@
 class ImpacketRs < Formula
   desc "High-performance pure-Rust redesign of Impacket protocols and AD tools"
   homepage "https://github.com/nestho/impacket-rs"
-  version "0.11.1"
+  version "0.12.0"
   license "Apache-2.0"
 
   on_macos do

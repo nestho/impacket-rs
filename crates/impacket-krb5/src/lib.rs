@@ -1258,6 +1258,37 @@ pub fn has_non_ascii_or_confusable_spn(spn: &str) -> bool {
             .any(|c| c.is_control() || c == '\u{200B}' || c == '\u{FEFF}')
 }
 
+/// Posture finding for Kerberos relay / KDC hardening (`CVE-2026-85844`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KrbPostureFinding {
+    pub cve: &'static str,
+    pub issue: String,
+    pub remediation: &'static str,
+}
+
+/// Evaluates KDC FAST armoring and channel-binding posture against `CVE-2026-85844` relay risks.
+pub fn audit_kdc_relay_posture(
+    fast_supported: bool,
+    channel_binding_enforced: bool,
+) -> Vec<KrbPostureFinding> {
+    let mut findings = Vec::new();
+    if !fast_supported {
+        findings.push(KrbPostureFinding {
+            cve: "CVE-2026-85844",
+            issue: "KDC Kerberos FAST armoring (PA-FX-FAST) not advertised/enforced; increases pre-auth & relay exposure (CVE-2026-85844)".into(),
+            remediation: "Apply Nov 2026 Windows KDC updates and enable Kerberos armoring (FAST) via Group Policy.",
+        });
+    }
+    if !channel_binding_enforced {
+        findings.push(KrbPostureFinding {
+            cve: "CVE-2026-85844",
+            issue: "Channel binding enforcement not confirmed; Kerberos/SPNEGO relay risk elevated (CVE-2026-85844)".into(),
+            remediation: "Enforce Extended Protection for Authentication (EPA) and LdapEnforceChannelBinding=2 on DCs.",
+        });
+    }
+    findings
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1361,5 +1392,13 @@ mod tests {
         assert!(req_pk.pa_enc_timestamp.is_some());
         let der_pk = req_pk.to_der_bytes(false);
         assert_eq!(der_pk[0], 0x6A);
+    }
+
+    #[test]
+    fn test_audit_kdc_relay_posture() {
+        assert!(audit_kdc_relay_posture(true, true).is_empty());
+        let findings = audit_kdc_relay_posture(false, false);
+        assert_eq!(findings.len(), 2);
+        assert!(findings.iter().all(|f| f.cve == "CVE-2026-85844"));
     }
 }

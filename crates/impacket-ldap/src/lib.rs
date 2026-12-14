@@ -2,6 +2,7 @@
 //! and `[MS-DTYP]` Section 2.4.6 Security Descriptor / ACL parser.
 
 pub mod ad_infra_audit;
+pub mod ad_sec_audit;
 pub mod addcomputer;
 pub mod asn1;
 pub mod audit;
@@ -16,6 +17,11 @@ pub mod rbcd;
 pub mod security_descriptor;
 pub mod shell;
 
+pub use ad_sec_audit::{
+    audit_ds_heuristics, audit_fake_password_change, audit_msa_spn_hijack, audit_pre_win2k_group,
+    audit_privileged_acl, parse_repl_metadata_unix_time, AclEntrySummary, AdSecFinding,
+    AdSecSeverity, MsaLinkRecord,
+};
 pub use addcomputer::{add_computer, build_computer_attributes, generate_computer_password};
 pub use asn1::{
     filter_and, filter_equality, filter_equality_bytes, filter_not, filter_or, filter_present,

@@ -856,19 +856,23 @@ impacket-rs kerbrute -d corp.local --dc 192.168.1.10 -U users.txt
 impacket-rs kerbrute -d corp.local --dc 192.168.1.10 -p Spring2026! -U users.txt -t 100
 ```
 
-### `audit` (Agentless Host & Domain Auditor)
-Agentless Windows host and Active Directory domain security configuration auditor.
-- `audit host`: Remotely queries `\pipe\winreg` and `svcctl` for RunAsPPL, Credential Guard, WDigest plaintext caching, UAC policies, AlwaysInstallElevated, and unquoted service paths.
-- `audit domain`: Remotely audits Active Directory directory tree for Kerberoastable users, AS-REP roastable accounts (`DONT_REQ_PREAUTH`), AdminSDHolder (`adminCount=1`), weak account policies, and unconstrained/constrained/RBCD delegation chains.
+### `audit` (Agentless Host, Domain & Web Posture Auditor)
+Agentless Windows host, Active Directory domain, and IIS/Exchange web posture auditor.
+- `audit host`: Remotely queries `\pipe\winreg` and `svcctl` for RunAsPPL, Credential Guard, WDigest plaintext caching, UAC policies, AlwaysInstallElevated, SMB signing (`CVE-2025-33073` NTLM reflection), and unquoted service paths.
+- `audit domain`: Remotely audits Active Directory for Kerberoastable users, AS-REP roastable accounts (`DONT_REQ_PREAUTH`), AdminSDHolder (`adminCount=1`), weak account policies, delegations, `dsHeuristics`, `Pre-Windows 2000 Compatible Access`, `pwdLastSet` metadata tampering, and `CVE-2026-85844` Kerberos relay posture (`--format text|json|yaml`).
+- `audit web`: Non-destructive HTTP/1.1 `HEAD /` and raw TLS `ClientHello` ALPN (`h2`) probe for `CVE-2026-105519` (IIS), `CVE-2026-142748` (*NemesIIS*), `CVE-2026-145705` (*IIS2Bleed*), and `CVE-2026-145693` (Exchange OWA).
 ```bash
-# Audit remote host security posture over MSRPC
+# Audit remote host security posture over MSRPC (includes CVE-2025-33073 check)
 impacket-rs audit host corp.local/admin:Password123!@192.168.1.50
 
 # Audit host using Pass-the-Hash
 impacket-rs audit host 192.168.1.50 -hashes :e52cac67419a9a224a3b108f3fa6cb6d
 
-# Audit Active Directory domain misconfigurations via LDAP
-impacket-rs audit domain corp.local/jdoe:Pass!@192.168.1.10 -base-dn "DC=corp,DC=local"
+# Audit Active Directory domain misconfigurations & ADSecurity.org posture via LDAP
+impacket-rs audit domain corp.local/jdoe:Pass!@192.168.1.10 -base-dn "DC=corp,DC=local" --format json
+
+# Non-destructive IIS / ASP.NET / Exchange OWA posture probe
+impacket-rs audit web web01.corp.local -p 80,443,8080 --format yaml
 ```
 
 ### `hosts` (Operator State Vault Host Manager)
