@@ -1008,6 +1008,22 @@ fn compute_crc32(data: &[u8]) -> u32 {
 // Unit & Integration Tests
 // ---------------------------------------------------------------------------
 
+/// Entra ID Conditional Access Policy (CAP) offline risk model (CAPHound / CAPSlock).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConditionalAccessPolicy {
+    pub display_name: String,
+    pub state: String,
+    pub requires_mfa: bool,
+    pub requires_compliant_device: bool,
+}
+
+/// Returns true if the Conditional Access Policy is non-enforcing (`reportOnly`/`disabled`)
+/// or lacks both MFA and compliant-device grant controls.
+pub fn is_cap_bypassable(policy: &ConditionalAccessPolicy) -> bool {
+    !policy.state.eq_ignore_ascii_case("enabled")
+        || (!policy.requires_mfa && !policy.requires_compliant_device)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

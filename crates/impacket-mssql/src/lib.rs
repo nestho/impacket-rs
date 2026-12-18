@@ -34,3 +34,57 @@ pub use prelogin::{
 pub use tokens::{
     data_type, parse_tds_tokens, token_id, ColumnMetadata, LoginAck, MssqlError, MssqlRow, TdsToken,
 };
+
+/// Builds a T-SQL `SUSER_SID` query for resolving a Windows domain/principal SID over MSSQL.
+pub fn build_suser_sid_query(principal: &str) -> String {
+    let escaped = principal.replace('\'', "''");
+    format!("SELECT SUSER_SID('{}') AS sid;", escaped)
+}
+
+/// Decodes raw Windows binary `SID` bytes returned by MSSQL `SUSER_SID()` into `S-R-I-S...` form.
+pub fn format_mssql_sid_bytes(bytes: &[u8]) -> Option<String> {
+    if bytes.len() < 8 {
+        return None;
+    }
+    let revision = bytes[0];
+    let sub_auth_count = bytes[1] as usize;
+    if bytes.len() < 8 + sub_auth_count * 4 {
+        return None;
+    }
+    let mut auth = 0u64;
+    for &b in &bytes[2..8] {
+        auth = (auth << 8) | u64::from(b);
+    }
+    let mut sid = format!("S-{}-{}", revision, auth);
+    for i in 0..sub_auth_count {
+        let off = 8 + i * 4;
+        let sub = u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
+        sid.push_str(&format!("-{}", sub));
+    }
+    Some(sid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_build_suser_sid_query_escapes_quotes() {
+        assert_eq!(
+            build_suser_sid_query("CORP\\Domain Admins"),
+            "SELECT SUSER_SID('CORP\\Domain Admins') AS sid;"
+        );
+        assert_eq!(
+            build_suser_sid_query("CORP\\o'brien"),
+            "SELECT SUSER_SID('CORP\\o''brien') AS sid;"
+        );
+    }
+
+    #[test]
+    fn test_format_mssql_sid_bytes() {
+        // S-1-5-18 (LocalSystem)
+        let sys_sid = [0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x12, 0x00, 0x00, 0x00];
+        assert_eq!(format_mssql_sid_bytes(&sys_sid).as_deref(), Some("S-1-5-18"));
+        assert_eq!(format_mssql_sid_bytes(&[0x01, 0x02]), None);
+    }
+}

@@ -708,6 +708,12 @@ fn read_utf16le_string(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&u16s)
 }
 
+/// Returns true if `path` points to a Windows Hello for Business (WHfB) NGC key container.
+pub fn is_whfb_ngc_key_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.contains(r"\microsoft\crypto\ngc") || lower.contains(r"\microsoft\ngc")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
