@@ -1928,6 +1928,45 @@ fn cmd_wmiexec(args: &[String]) {
     }
 }
 
+fn cmd_cap_audit(args: &[String]) {
+    print!("{}", version::BANNER);
+    let Some(path) = args.first() else {
+        eprintln!("Usage: impacket-rs cap-audit <conditional_access_policies.json>");
+        std::process::exit(1);
+    };
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        eprintln!("[-] Failed to read '{}'", path);
+        std::process::exit(1);
+    };
+    let mut total = 0usize;
+    let mut bypassable = 0usize;
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || !trimmed.contains("displayName") {
+            continue;
+        }
+        total += 1;
+        let state = if trimmed.contains("enabledForReportingButNotEnforced") {
+            "reportOnly"
+        } else if trimmed.contains("\"disabled\"") {
+            "disabled"
+        } else {
+            "enabled"
+        };
+        let policy = impacket_ldap::bloodhound::ConditionalAccessPolicy {
+            display_name: trimmed.to_string(),
+            state: state.to_string(),
+            requires_mfa: trimmed.contains("\"mfa\""),
+            requires_compliant_device: trimmed.contains("compliantDevice"),
+        };
+        if impacket_ldap::bloodhound::is_cap_bypassable(&policy) {
+            bypassable += 1;
+            println!("[!] Bypassable/Weak CAP (state={}): {}", policy.state, policy.display_name);
+        }
+    }
+    println!("[*] Audited {} policies; {} bypassable/weak.", total, bypassable);
+}
+
 fn cmd_dcomexec(args: &[String]) {
     print!("{}", version::BANNER);
     if args.iter().any(|a| a == "--opsec" || a == "-opsec") {
@@ -16358,6 +16397,7 @@ fn main() {
         Some("eventlog") | Some("event-log") => cmd_eventlog(&args[1..]),
         Some("wmiexec") => cmd_wmiexec(&args[1..]),
         Some("dcomexec") => cmd_dcomexec(&args[1..]),
+        Some("cap-audit") | Some("cap_audit") => cmd_cap_audit(&args[1..]),
         Some("secretsdump") => cmd_secretsdump(&args[1..]),
         Some("secretsdump-local") => cmd_secretsdump_local(&args[1..]),
         Some("regsecrets") | Some("reg-secrets") => cmd_regsecrets(&args[1..]),
