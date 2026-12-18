@@ -44,6 +44,19 @@ This project follows **Semantic Versioning 2.0.0 (SemVer)** and the exact change
 
 ---
 
+## [v0.12.0] - 2026-12-18
+
+1. Cloud/Hybrid Pivoting, DCOM Lateral Movement & CAP Offline Analysis
+
+    * **Windows Hello for Business (WHfB) NGC Key Detection (`crates/impacket-sam::dpapi`)**:
+        * Added `is_whfb_ngc_key_path` to identify DPAPI-protected WHfB NGC key containers for hybrid Entra ID key/PIN extraction workflows.
+    * **DCOM Lateral Movement CLSID Catalog (`crates/impacket-dcom`)**:
+        * Added `DcomLateralClsid` enum covering `MMC20.Application`, `ShellWindows`, `ShellBrowserWindow`, `Excel.Application`, and `Outlook.Application`.
+    * **Entra ID Conditional Access Policy (CAP) Offline Analyzer (`crates/impacket-ldap::bloodhound`)**:
+        * Added `ConditionalAccessPolicy` and `is_cap_bypassable` (inspired by CAPHound/CAPSlock) to flag `reportOnly`/`disabled` or MFA-less Conditional Access policies.
+
+---
+
 ## [v0.11.1] - 2026-12-13
 
 1. Documentation & Packaging
