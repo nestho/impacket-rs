@@ -604,6 +604,37 @@ pub fn unix_to_kerberos_time(unix_secs: i64) -> String {
     format!("{:04}{:02}{:02}{:02}{:02}{:02}Z", year, m, d, hh, mm, ss)
 }
 
+/// Returns the IANA / Microsoft Kerberos encryption type name for `etype` (upstream #2348).
+pub const fn krb5_etype_name(etype: i32) -> &'static str {
+    match etype {
+        1 => "des-cbc-crc",
+        2 => "des-cbc-md4",
+        3 => "des-cbc-md5",
+        5 => "des3-cbc-md5",
+        7 => "des3-cbc-sha1",
+        9 => "dsaWithSHA1-CmsOID",
+        10 => "md5WithRSAEncryption-CmsOID",
+        11 => "sha1WithRSAEncryption-CmsOID",
+        12 => "rc2CBC-EnvOID",
+        13 => "rsaEncryption-EnvOID",
+        14 => "rsaES-OAEP-ENV-OID",
+        15 => "des-ede3-cbc-Env-OID",
+        16 => "des3-cbc-sha1-kd",
+        17 => "aes128-cts-hmac-sha1-96",
+        18 => "aes256-cts-hmac-sha1-96",
+        19 => "aes128-cts-hmac-sha256-128",
+        20 => "aes256-cts-hmac-sha384-192",
+        23 => "rc4-hmac",
+        24 => "rc4-hmac-exp",
+        25 => "camellia128-cts-cmac",
+        26 => "camellia256-cts-cmac",
+        -128 => "rc4-md4",
+        -133 => "rc4-hmac-old",
+        -135 => "rc4-hmac-old-exp",
+        _ => "unknown",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -756,5 +787,16 @@ mod tests {
         let enc256 = aes256_cts_hmac_sha384_192_encrypt(&base_key256, 2, secret_msg, &confounder).unwrap();
         let dec256 = aes256_cts_hmac_sha384_192_decrypt(&base_key256, 2, &enc256).unwrap();
         assert_eq!(dec256, secret_msg);
+    }
+
+    #[test]
+    fn test_krb5_etype_names_upstream_2348() {
+        assert_eq!(krb5_etype_name(17), "aes128-cts-hmac-sha1-96");
+        assert_eq!(krb5_etype_name(18), "aes256-cts-hmac-sha1-96");
+        assert_eq!(krb5_etype_name(19), "aes128-cts-hmac-sha256-128");
+        assert_eq!(krb5_etype_name(20), "aes256-cts-hmac-sha384-192");
+        assert_eq!(krb5_etype_name(23), "rc4-hmac");
+        assert_eq!(krb5_etype_name(26), "camellia256-cts-cmac");
+        assert_eq!(krb5_etype_name(-128), "rc4-md4");
     }
 }
